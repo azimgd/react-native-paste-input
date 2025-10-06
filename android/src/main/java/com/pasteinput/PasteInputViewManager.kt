@@ -1,41 +1,79 @@
 package com.pasteinput
 
-import android.graphics.Color
+import android.text.InputType
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContext
+import com.facebook.react.common.MapBuilder
 import com.facebook.react.module.annotations.ReactModule
-import com.facebook.react.uimanager.SimpleViewManager
 import com.facebook.react.uimanager.ThemedReactContext
-import com.facebook.react.uimanager.ViewManagerDelegate
+import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.annotations.ReactProp
-import com.facebook.react.viewmanagers.PasteInputViewManagerInterface
-import com.facebook.react.viewmanagers.PasteInputViewManagerDelegate
+import com.facebook.react.uimanager.events.EventDispatcher
+import com.facebook.react.views.textinput.ReactEditText
+import com.facebook.react.views.textinput.ReactTextInputManager
 
-@ReactModule(name = PasteInputViewManager.NAME)
-class PasteInputViewManager : SimpleViewManager<PasteInputView>(),
-  PasteInputViewManagerInterface<PasteInputView> {
-  private val mDelegate: ViewManagerDelegate<PasteInputView>
+@ReactModule(name = "PasteInputView")
+class PasteInputViewManager(context: ReactApplicationContext) : ReactTextInputManager() {
+  private var disableCopyPaste: Boolean = false
+  private val mContext = context
 
-  init {
-    mDelegate = PasteInputViewManagerDelegate(this)
+  override fun getName(): String = NAME
+
+  @ReactProp(name = "disableCopyPaste", defaultBoolean = false)
+  fun setDisableCopyPaste(editText: PasteInputView, disabled: Boolean) {
+    disableCopyPaste = disabled
+    val eventDispatcher = getEventDispatcher(mContext, editText)
+    editText.customInsertionActionModeCallback = PasteInputActionCallback(editText, disabled, eventDispatcher)
+    editText.customSelectionActionModeCallback = PasteInputActionCallback(editText, disabled, eventDispatcher)
+    editText.setDisableCopyPaste(disabled)
   }
 
-  override fun getDelegate(): ViewManagerDelegate<PasteInputView>? {
-    return mDelegate
+  private fun getEventDispatcher(reactContext: ReactContext, editText: ReactEditText): EventDispatcher? {
+    return UIManagerHelper.getEventDispatcherForReactTag(reactContext, editText.id)
   }
 
-  override fun getName(): String {
-    return NAME
+  override fun createViewInstance(context: ThemedReactContext): PasteInputView {
+    val editText = PasteInputView(context)
+    val inputType = editText.inputType
+
+    editText.inputType = inputType and (InputType.TYPE_TEXT_FLAG_MULTI_LINE.inv())
+    editText.returnKeyType = "done"
+    val eventDispatcher = getEventDispatcher(mContext, editText)
+    editText.customInsertionActionModeCallback = PasteInputActionCallback(editText, disableCopyPaste, eventDispatcher)
+    editText.customSelectionActionModeCallback = PasteInputActionCallback(editText, disableCopyPaste, eventDispatcher)
+
+    return editText
   }
 
-  public override fun createViewInstance(context: ThemedReactContext): PasteInputView {
-    return PasteInputView(context)
+  override fun addEventEmitters(reactContext: ThemedReactContext, editText: ReactEditText) {
+    super.addEventEmitters(reactContext, editText)
+
+    val pasteInputEditText = editText as PasteInputView
+    val eventDispatcher = getEventDispatcher(reactContext, editText)
+    pasteInputEditText.setOnPasteListener(PasteInputListener(pasteInputEditText, reactContext.surfaceId), eventDispatcher)
   }
 
-  @ReactProp(name = "color")
-  override fun setColor(view: PasteInputView?, color: String?) {
-    view?.setBackgroundColor(Color.parseColor(color))
+  override fun getExportedCustomBubblingEventTypeConstants(): Map<String, Any> {
+    val baseEventTypeConstants = super.getExportedCustomBubblingEventTypeConstants()
+    val eventTypeConstants = baseEventTypeConstants?.toMutableMap() ?: mutableMapOf()
+
+    eventTypeConstants.putAll(
+      mapOf(
+        "onPaste" to
+          mapOf(
+            "phasedRegistrationNames" to
+              mapOf(
+                "bubbled" to "onPaste"
+              )
+          )
+      )
+    )
+
+    return eventTypeConstants
   }
 
   companion object {
     const val NAME = "PasteInputView"
+    const val CACHE_DIR_NAME = "mmPasteInput"
   }
 }

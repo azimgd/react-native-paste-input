@@ -1,2 +1,2 @@
-export { default as PasteInputView } from './PasteInputViewNativeComponent';
+export { default as PasteInputView } from './PasteInputView';
 export * from './PasteInputViewNativeComponent';

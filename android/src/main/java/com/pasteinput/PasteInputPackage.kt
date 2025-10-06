@@ -9,7 +9,7 @@ import java.util.ArrayList
 class PasteInputViewPackage : ReactPackage {
   override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> {
     val viewManagers: MutableList<ViewManager<*, *>> = ArrayList()
-    viewManagers.add(PasteInputViewManager())
+    viewManagers.add(PasteInputViewManager(reactContext))
     return viewManagers
   }
 
